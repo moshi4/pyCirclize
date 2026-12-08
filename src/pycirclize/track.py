@@ -1005,8 +1005,8 @@ class Track:
             for label, x in zip(sb_table.row_names, x_list, strict=True):
                 # Calculate label r position
                 if label_pos == "top":
-                    bar_r_height = self.r_size * (row_name2sum[label] / vmax)
-                    r = min(self.r_lim) + bar_r_height + label_margin
+                    bar_r_height = self.r_plot_size * (row_name2sum[label] / vmax)
+                    r = min(self.r_plot_lim) + bar_r_height + label_margin
                     outer = True
                 elif label_pos == "bottom":
                     r = min(self.r_lim) - label_margin
