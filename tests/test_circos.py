@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import matplotlib.pyplot as plt
 import pytest
+from matplotlib.colors import Normalize, TwoSlopeNorm
 
 from pycirclize import Circos
 
@@ -95,3 +97,36 @@ def test_ax_property() -> None:
         assert circos.ax
     circos.plotfig()
     assert circos.ax
+
+
+def test_colorbar_shares_heatmap_norm() -> None:
+    """Use the heatmap's centered scale on the inset colorbar."""
+    circos = Circos({"A": 3})
+    norm = TwoSlopeNorm(vcenter=0)
+    circos.sectors[0].add_track((80, 90)).heatmap([-2, 0, 8], norm=norm)
+    circos.colorbar(norm=norm)
+    fig = circos.plotfig()
+    try:
+        bar = fig.axes[0].child_axes[0]
+        assert bar.get_ylim() == pytest.approx((-2, 8))
+        assert any(collection.norm is norm for collection in bar.collections)
+    finally:
+        plt.close(fig)
+    with pytest.raises(ValueError, match="norm"):
+        circos.colorbar(norm=norm, vmax=10)
+
+
+@pytest.mark.parametrize("value", [-4.0, 0.0, 4.0])
+def test_constant_heatmap_matches_colorbar(value: float) -> None:
+    """Drawing the colorbar must not invalidate already assigned cell colors."""
+    circos = Circos({"A": 2})
+    track = circos.sectors[0].add_track((80, 90))
+    norm = Normalize()
+    track.heatmap([value, value], norm=norm, cmap="viridis")
+    circos.colorbar(norm=norm, cmap="viridis")
+    fig = circos.plotfig()
+    try:
+        expected = plt.get_cmap("viridis")(norm(value))
+        assert track.patches[0].get_facecolor() == pytest.approx(expected)
+    finally:
+        plt.close(fig)
