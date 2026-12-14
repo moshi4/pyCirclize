@@ -977,8 +977,9 @@ class Circos:
         self,
         bounds: tuple[float, float, float, float] = (1.02, 0.3, 0.02, 0.4),
         *,
-        vmin: float = 0,
-        vmax: float = 1,
+        vmin: float | None = None,
+        vmax: float | None = None,
+        norm: Normalize | None = None,
         cmap: str | Colormap = "bwr",
         orientation: str = "vertical",
         label: str | None = None,
@@ -992,10 +993,13 @@ class Circos:
         ----------
         bounds : tuple[float, float, float, float], optional
             Colorbar bounds tuple (`x`, `y`, `width`, `height`)
-        vmin : float, optional
-            Colorbar min value
-        vmax : float, optional
-            Colorbar max value
+        vmin : float | None, optional
+            Colorbar min value (default: 0)
+        vmax : float | None, optional
+            Colorbar max value (default: 1)
+        norm : Normalize | None, optional
+            Matplotlib normalization instead of `vmin` and `vmax`. Use the
+            same instance as `Track.heatmap` to share its scale.
         cmap : str | Colormap, optional
             Colormap (e.g. `viridis`, `Spectral`, `Reds`, `Greys`)
             <https://matplotlib.org/stable/tutorials/colors/colormaps.html>
@@ -1017,13 +1021,21 @@ class Circos:
         label_kws = {} if label_kws is None else deepcopy(label_kws)
         tick_kws = {} if tick_kws is None else deepcopy(tick_kws)
 
+        if norm is not None and (vmin is not None or vmax is not None):
+            raise ValueError("Specify either norm or vmin/vmax, not both.")
+
         def plot_colorbar(ax: PolarAxes) -> None:
             axin: Axes = ax.inset_axes(bounds)
-            norm = Normalize(vmin=vmin, vmax=vmax)
+            scale = norm
+            if scale is None:
+                scale = Normalize(
+                    vmin=0 if vmin is None else vmin,
+                    vmax=1 if vmax is None else vmax,
+                )
             cb = Colorbar(
                 axin,
                 cmap=cmap,
-                norm=norm,
+                norm=scale,
                 orientation=orientation,  # type: ignore
                 **colorbar_kws,
             )

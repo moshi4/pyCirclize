@@ -1152,6 +1152,7 @@ class Track:
         *,
         vmin: float | None = None,
         vmax: float | None = None,
+        norm: Normalize | None = None,
         start: float | None = None,
         end: float | None = None,
         width: float | None = None,
@@ -1170,6 +1171,11 @@ class Track:
             Min value for heatmap plot. If None, `np.min(data)` is set.
         vmax : float | None, optional
             Max value for heatmap plot. If None, `np.max(data)` is set.
+        norm : Normalize | None, optional
+            Matplotlib normalization instead of `vmin` and `vmax`. Unset limits
+            are inferred from all cells. For example, use `TwoSlopeNorm(vcenter=0)`
+            to center a diverging colormap or `Normalize(0, 1, clip=True)` to
+            clip values. Pass the same norm to `Circos.colorbar` for a shared scale.
         start : float | None, optional
             Start position for heatmap plot (x coordinate).
             If None, `track.start` is set.
@@ -1205,11 +1211,9 @@ class Track:
             raise ValueError(f"{data=} is not 1d or 2d array!!")
 
         # Set default value for None properties
-        vmin = np.min(data) if vmin is None else vmin
-        vmax = np.max(data) if vmax is None else vmax
+        norm = self._heatmap_norm(data, vmin, vmax, norm)
         start = self.start if start is None else start
         end = self.end if end is None else end
-        self._check_value_min_max(data, vmin, vmax)
 
         # Calculate radius & x position range list of heatmap rectangle
         row_num, col_num = data.shape
@@ -1236,7 +1240,6 @@ class Track:
 
         # Plot heatmap
         colormap = cmap if isinstance(cmap, Colormap) else mpl.colormaps[cmap]
-        norm = Normalize(vmin=vmin, vmax=vmax)
         textcolor = text_kws.get("color")
         for row_idx, row in enumerate(data):
             for col_idx, v in enumerate(row):
@@ -1539,6 +1542,24 @@ class Track:
         """
         rad_lim = tuple(map(self.x_to_rad, x_lim, (True, True)))
         self._patches.append(ArcLine(rad_lim, r_lim, **kwargs))  # type: ignore
+
+    def _heatmap_norm(
+        self,
+        data: np.ndarray,
+        vmin: float | None,
+        vmax: float | None,
+        norm: Normalize | None,
+    ) -> Normalize:
+        """Resolve one color scale for all cells in the heatmap."""
+        if norm is not None:
+            if vmin is not None or vmax is not None:
+                raise ValueError("Specify either norm or vmin/vmax, not both.")
+            norm.autoscale_None(data)
+            return norm
+        vmin = np.min(data) if vmin is None else vmin
+        vmax = np.max(data) if vmax is None else vmax
+        self._check_value_min_max(data, vmin, vmax)
+        return Normalize(vmin=vmin, vmax=vmax)
 
     def _check_value_min_max(
         self,
