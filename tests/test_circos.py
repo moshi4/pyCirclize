@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import matplotlib.pyplot as plt
 import pytest
-from matplotlib.colors import TwoSlopeNorm
+from matplotlib.colors import Normalize, TwoSlopeNorm
 
 from pycirclize import Circos
 
@@ -114,3 +114,19 @@ def test_colorbar_shares_heatmap_norm() -> None:
         plt.close(fig)
     with pytest.raises(ValueError, match="norm"):
         circos.colorbar(norm=norm, vmax=10)
+
+
+@pytest.mark.parametrize("value", [-4.0, 0.0, 4.0])
+def test_constant_heatmap_matches_colorbar(value: float) -> None:
+    """Drawing the colorbar must not invalidate already assigned cell colors."""
+    circos = Circos({"A": 2})
+    track = circos.sectors[0].add_track((80, 90))
+    norm = Normalize()
+    track.heatmap([value, value], norm=norm, cmap="viridis")
+    circos.colorbar(norm=norm, cmap="viridis")
+    fig = circos.plotfig()
+    try:
+        expected = plt.get_cmap("viridis")(norm(value))
+        assert track.patches[0].get_facecolor() == pytest.approx(expected)
+    finally:
+        plt.close(fig)

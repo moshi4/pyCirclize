@@ -54,6 +54,16 @@ def test_heatmap_centered_norm(track: Track) -> None:
     assert colors == [mpl.colormaps["bwr"](v) for v in (0.0, 0.5, 0.625, 1.0)]
 
 
+def test_heatmap_norm_ignores_missing_cells(track: Track) -> None:
+    """Missing cells must not make the entire scale invalid."""
+    norm = Normalize()
+    track.heatmap([1.0, np.nan, 3.0], norm=norm)
+    assert (norm.vmin, norm.vmax) == (1.0, 3.0)
+    assert track.patches[1].get_facecolor() == pytest.approx(
+        mpl.colormaps["bwr"].get_bad()
+    )
+
+
 def test_heatmap_clipped_norm(track: Track) -> None:
     """Explicit normalization can clip values outside the color range."""
     track.heatmap([-1, 2], norm=Normalize(0, 1, clip=True))

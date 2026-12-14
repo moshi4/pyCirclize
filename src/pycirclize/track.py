@@ -1173,7 +1173,8 @@ class Track:
             Max value for heatmap plot. If None, `np.max(data)` is set.
         norm : Normalize | None, optional
             Matplotlib normalization instead of `vmin` and `vmax`. Unset limits
-            are inferred from all cells. For example, use `TwoSlopeNorm(vcenter=0)`
+            are inferred from finite cells. Constant auto-ranges are expanded before
+            coloring to keep the colorbar consistent. Use `TwoSlopeNorm(vcenter=0)`
             to center a diverging colormap or `Normalize(0, 1, clip=True)` to
             clip values. Pass the same norm to `Circos.colorbar` for a shared scale.
         start : float | None, optional
@@ -1554,7 +1555,14 @@ class Track:
         if norm is not None:
             if vmin is not None or vmax is not None:
                 raise ValueError("Specify either norm or vmin/vmax, not both.")
-            norm.autoscale_None(data)
+            auto = norm.vmin is None and norm.vmax is None
+            norm.autoscale_None(np.ma.masked_invalid(data, copy=False))
+            # Colorbar expands a singular range at draw time, after cells have
+            # already been colored. Give both the same nonzero range up front.
+            if auto and norm.vmin is not None and norm.vmin == norm.vmax:
+                value = norm.vmin
+                margin = 0.1 * abs(value) if value else 0.1
+                norm.vmin, norm.vmax = value - margin, value + margin
             return norm
         vmin = np.min(data) if vmin is None else vmin
         vmax = np.max(data) if vmax is None else vmax
